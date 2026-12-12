@@ -62,6 +62,130 @@ export async function ensureBloodBankTables(force = false) {
   if (bloodBankTablesEnsured && !force) return;
   try {
     await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodUnit" (
+        "id"              INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "bagNumber"       TEXT NOT NULL UNIQUE,
+        "lineNo"          TEXT,
+        "lotNumber"       TEXT,
+        "barcode"         TEXT NOT NULL UNIQUE,
+        "bloodGroup"      TEXT NOT NULL,
+        "component"       TEXT NOT NULL,
+        "unitsCount"      INTEGER NOT NULL DEFAULT 1,
+        "volumeMl"        INTEGER DEFAULT 450,
+        "sourceType"      TEXT NOT NULL DEFAULT 'OUTSOURCE',
+        "supplierName"    TEXT,
+        "invoiceNumber"   TEXT,
+        "purchasePrice"   REAL NOT NULL DEFAULT 0.0,
+        "receivedDate"    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "donationDate"    DATETIME,
+        "expiryDate"      DATETIME NOT NULL,
+        "status"          TEXT NOT NULL DEFAULT 'AVAILABLE',
+        "storageLocation" TEXT DEFAULT 'ثلاجة بنك الدم الرئيسية - رف 1',
+        "chemistName"     TEXT,
+        "notes"           TEXT,
+        "createdAt"       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt"       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodIssuance" (
+        "id"                INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "issuanceNumber"    TEXT NOT NULL UNIQUE,
+        "unitId"            INTEGER NOT NULL UNIQUE,
+        "patientName"       TEXT NOT NULL,
+        "medicalRecordNo"   TEXT,
+        "patientAge"        INTEGER,
+        "patientGender"     TEXT,
+        "patientBloodGroup" TEXT,
+        "hospitalLocation"  TEXT,
+        "doctorName"        TEXT,
+        "financialAction"   TEXT NOT NULL DEFAULT 'CASH',
+        "price"             REAL NOT NULL DEFAULT 0.0,
+        "crossMatchResult"  TEXT DEFAULT 'COMPATIBLE',
+        "issuingDate"       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "issuedBy"          TEXT,
+        "receiverName"      TEXT,
+        "notes"             TEXT,
+        "createdAt"         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodDonor" (
+        "id"               INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "donorCode"        TEXT NOT NULL UNIQUE,
+        "name"             TEXT NOT NULL,
+        "nationalId"       TEXT UNIQUE,
+        "phone"            TEXT,
+        "gender"           TEXT,
+        "age"              INTEGER,
+        "bloodGroup"       TEXT,
+        "lastDonationDate" DATETIME,
+        "donationCount"    INTEGER NOT NULL DEFAULT 0,
+        "isEligible"       BOOLEAN NOT NULL DEFAULT 1,
+        "medicalNotes"     TEXT,
+        "createdAt"        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt"        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodSerologyTest" (
+        "id"                 INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "bagNumber"          TEXT NOT NULL,
+        "barcode"            TEXT NOT NULL,
+        "hiv"                TEXT NOT NULL DEFAULT 'NEGATIVE',
+        "hcv"                TEXT NOT NULL DEFAULT 'NEGATIVE',
+        "hbsAg"              TEXT NOT NULL DEFAULT 'NEGATIVE',
+        "syphilis"           TEXT NOT NULL DEFAULT 'NEGATIVE',
+        "resultStatus"       TEXT NOT NULL DEFAULT 'PASSED',
+        "sampleReceived"     BOOLEAN NOT NULL DEFAULT 1,
+        "sampleReceivedAt"   DATETIME,
+        "sampleReceivedBy"   TEXT,
+        "serologyBloodGroup" TEXT,
+        "testedBy"           TEXT,
+        "testDate"           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "notes"              TEXT,
+        "createdAt"          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodCrossMatch" (
+        "id"                INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "testNumber"        TEXT NOT NULL UNIQUE,
+        "unitId"            INTEGER NOT NULL,
+        "bagNumber"         TEXT NOT NULL,
+        "bloodGroup"        TEXT NOT NULL,
+        "patientName"       TEXT NOT NULL,
+        "medicalRecordNo"   TEXT,
+        "patientAge"        INTEGER,
+        "patientGender"     TEXT,
+        "patientBloodGroup" TEXT,
+        "hospitalLocation"  TEXT,
+        "doctorName"        TEXT,
+        "crossMatchResult"  TEXT NOT NULL DEFAULT 'COMPATIBLE',
+        "testDate"          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "testedBy"          TEXT,
+        "notes"             TEXT,
+        "createdAt"         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "BloodDisposalLog" (
+        "id"           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        "bagNumber"    TEXT NOT NULL,
+        "lotNumber"    TEXT,
+        "component"    TEXT NOT NULL,
+        "bloodGroup"   TEXT NOT NULL,
+        "donationDate" DATETIME,
+        "expiryDate"   DATETIME,
+        "department"   TEXT NOT NULL,
+        "reason"       TEXT NOT NULL,
+        "disposedBy"   TEXT,
+        "disposalDate" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "notes"        TEXT,
+        "createdAt"    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS "BloodPatientCase" (
         "id"                    INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
         "caseNumber"            TEXT NOT NULL UNIQUE,
@@ -1515,12 +1639,18 @@ export async function createBloodDonor(data: {
   bagNumber?: string;
 }) {
   try {
+    await ensureBloodBankTables();
     // توليد كود المتبرع بشكل آمن بدون race condition
     const lastDonor = await prisma.bloodDonor.findFirst({
       orderBy: { id: "desc" },
       select: { id: true },
     });
-    const donorCode = `DNR-${1001 + (lastDonor?.id ?? 0)}`;
+    let seq = 1001 + (lastDonor?.id ?? 0);
+    let donorCode = `DNR-${seq}`;
+    while (await prisma.bloodDonor.findUnique({ where: { donorCode }, select: { id: true } })) {
+      seq++;
+      donorCode = `DNR-${seq}`;
+    }
     const cleanLineNo = data.lineNo?.trim() || null;
     const cleanLotNo = data.lotNumber?.trim() || null;
     const cleanBagNo = data.bagNumber?.trim() || (await getNextSequentialBagNumber());
@@ -1593,7 +1723,10 @@ export async function createBloodDonor(data: {
     return { success: true, data: donor };
   } catch (error: any) {
     console.error("Error creating donor:", error);
-    return { success: false, error: "تعذر تسجيل المتبرع" };
+    if (error?.code === "P2002") {
+      return { success: false, error: "الرقم القومي أو كود المتبرع مسجل مسبقاً في قاعدة البيانات." };
+    }
+    return { success: false, error: `تعذر تسجيل المتبرع: ${error?.message || "خطأ غير معروف"}` };
   }
 }
 
