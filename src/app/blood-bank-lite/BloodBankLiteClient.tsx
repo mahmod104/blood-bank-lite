@@ -1268,9 +1268,9 @@ export default function BloodBankLiteClient({
           donor={selectedDonorForDraw}
           defaultChemistName={initialSession?.name}
           onClose={() => setSelectedDonorForDraw(null)}
-          onSuccess={async (msg) => {
+          onSuccess={async (_unit: any, msg: string) => {
             setSelectedDonorForDraw(null);
-            setFeedback({ type: "success", msg });
+            setFeedback({ type: "success", msg: typeof msg === "string" ? msg : tx("✅ تم تسجيل سحب الكيس بنجاح.", "✅ Bag phlebotomy recorded successfully.") });
             await refreshAll();
             setLabSubTab("processing");
             setActiveTab("lab");
