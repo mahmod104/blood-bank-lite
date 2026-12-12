@@ -1,0 +1,1159 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id          Int       @id @default(autoincrement())
+  email       String    @unique
+  name        String?
+  password    String?   @default("123456")
+  role        String    @default("USER") // DEVELOPER, ADMIN, HR_ADMIN, INVENTORY_ADMIN, ACCOUNTING_ADMIN, SALES_ADMIN, BLOOD_BANK_ADMIN, EMPLOYEE
+  department  String?
+  permissions String?   @default("[]") // JSON array of string permissions
+  employeeId  Int?      // Link to Employee if this user is an employee
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// More models will be added for Inventory, Sales, Accounting...
+
+model Department {
+  id        Int        @id @default(autoincrement())
+  name      String
+  employees Employee[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Employee {
+  id           Int        @id @default(autoincrement())
+  name         String
+  code         String?
+  jobTitle     String?
+  password     String?    @default("123456")
+  phone        String?
+  address      String?
+  basicSalary  Float      @default(0.0)
+  hireDate     DateTime   @default(now())
+  
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  
+  // Org Chart
+  managerId    Int?
+  manager      Employee?   @relation("EmployeeToManager", fields: [managerId], references: [id])
+  subordinates Employee[]  @relation("EmployeeToManager")
+
+  // Shift
+  shiftId      Int?
+  shift        Shift?      @relation(fields: [shiftId], references: [id])
+
+  // Transportation
+  transportationLineId Int?
+  transportationLine   TransportationLine? @relation(fields: [transportationLineId], references: [id])
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  
+  // Relations to HR sub-modules
+  attendances      Attendance[]
+  leaveRequests    LeaveRequest[]
+  payrolls         Payroll[]
+  documents        EmployeeDocument[]
+  insuranceForms   InsuranceForm[]
+  
+  // Phase 2 Financials
+  loans            Loan[]
+  penalties        DisciplinaryPenalty[]
+  allowances       SalaryAllowance[]
+  grants           SeasonalGrant[]
+  encashments      LeaveEncashment[]
+  endOfService     EndOfService?
+  
+  // Phase 3 & 4 Operations and Portal
+  assets           CompanyAsset[]
+  permissionRequests PermissionRequest[]
+  disputes         DisputeRequest[]
+  locationBreaches EmployeeLocationBreach[]
+}
+
+model Shift {
+  id          Int        @id @default(autoincrement())
+  name        String
+  startTime   String     // HH:mm format
+  endTime     String     // HH:mm format
+  gracePeriod Int        @default(15) // Minutes
+  employees   Employee[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model PublicHoliday {
+  id        Int      @id @default(autoincrement())
+  name      String
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmployeeDocument {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int
+  employee     Employee @relation(fields: [employeeId], references: [id])
+  documentType String   // ID_CARD, PASSPORT, CONTRACT, MEDICAL
+  fileUrl      String
+  expiryDate   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model InsuranceForm {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  formType       String   // FORM_1, FORM_2, FORM_6
+  submissionDate DateTime
+  status         String   @default("PENDING") // PENDING, SUBMITTED, APPROVED
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Attendance {
+  id              Int      @id @default(autoincrement())
+  employeeId      Int
+  employee        Employee @relation(fields: [employeeId], references: [id])
+  date            DateTime @default(now())
+  checkIn         DateTime?
+  checkOut        DateTime?
+  status          String   @default("PRESENT") // PRESENT, ABSENT, LATE, LEAVE
+  notes           String?
+  checkInLat      Float?
+  checkInLng      Float?
+  checkOutLat     Float?
+  checkOutLng     Float?
+  punchMethod     String?  @default("MANUAL") // GPS, BIOMETRIC, MANUAL
+  distanceMeters  Float?
+  checkInSite     String?
+  createdAt       DateTime @default(now())
+}
+
+model LeaveRequest {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  type        String   // ANNUAL, SICK, UNPAID, MATERNITY
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  reason      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Payroll {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  month       Int
+  year        Int
+  basicSalary Float
+  allowances  Float    @default(0.0)
+  deductions  Float    @default(0.0)
+  netSalary   Float
+  status      String   @default("DRAFT") // DRAFT, PAID
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ==========================================
+// INVENTORY MODULE (ENTERPRISE)
+// ==========================================
+
+model Warehouse {
+  id          Int              @id @default(autoincrement())
+  name        String
+  code        String           @unique
+  location    String?
+  keeperName  String?          // أمين المخزن
+  phone       String?
+  isDefault   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  
+  stocks          WarehouseStock[]
+  movementsFrom   StockMovement[]    @relation("FromWarehouse")
+  movementsTo     StockMovement[]    @relation("ToWarehouse")
+  stockTakings    StockTaking[]
+}
+
+model UnitOfMeasure {
+  id        Int       @id @default(autoincrement())
+  name      String    // قطعة، كرتونة، كجم، متر، لتر
+  symbol    String?   // ق، كرتونة، كجم
+  products  Product[]
+}
+
+model ProductCategory {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id                  Int                   @id @default(autoincrement())
+  name                String
+  code                String?               @unique
+  barcode             String?               @unique
+  categoryId          Int?
+  category            ProductCategory?      @relation(fields: [categoryId], references: [id])
+  unitId              Int?
+  unit                UnitOfMeasure?        @relation(fields: [unitId], references: [id])
+  costPrice           Float                 @default(0.0) // سعر التكلفة
+  sellingPrice        Float                 @default(0.0) // سعر البيع قطاعي
+  wholesalePrice      Float                 @default(0.0) // سعر الجملة
+  minPrice            Float                 @default(0.0) // أقل سعر بيع مسموح
+  reorderLevel        Int                   @default(5)   // حد الطلب
+  maxLevel            Int?                  // الحد الأقصى
+  currentStock        Int                   @default(0)   // إجمالي الرصيد الحالي
+  hasExpiryDate       Boolean               @default(false)
+  hasSerialNumber     Boolean               @default(false)
+  locationInWarehouse String?               // الرف / الممر
+  taxRate             Float                 @default(14.0) // نسبة الضريبة
+  isService           Boolean               @default(false) // خدمة أو منتج
+  isAvailable         Boolean               @default(true)  // متاح للبيع
+  image               String?               // صورة الصنف
+  notes               String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  warehouseStocks     WarehouseStock[]
+  movementItems       StockMovementItem[]
+  stockTakingItems    StockTakingItem[]
+  saleItems           SaleInvoiceItem[]
+}
+
+model WarehouseStock {
+  id          Int       @id @default(autoincrement())
+  warehouseId Int
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  productId   Int
+  product     Product   @relation(fields: [productId], references: [id])
+  quantity    Int       @default(0)
+  avgCost     Float     @default(0.0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([warehouseId, productId])
+}
+
+model StockMovement {
+  id              Int                 @id @default(autoincrement())
+  movementNumber  String              @unique // MOV-2026-0001
+  type            String              // IN, OUT, TRANSFER, RETURN_IN, RETURN_OUT, OPENING, ADJUSTMENT
+  date            DateTime            @default(now())
+  fromWarehouseId Int?
+  fromWarehouse   Warehouse?          @relation("FromWarehouse", fields: [fromWarehouseId], references: [id])
+  toWarehouseId   Int?
+  toWarehouse     Warehouse?          @relation("ToWarehouse", fields: [toWarehouseId], references: [id])
+  reference       String?             // رقم الفاتورة أو إذن الاستلام
+  partnerName     String?             // اسم المورد أو العميل أو المستلم
+  notes           String?
+  totalValue      Float               @default(0.0)
+  status          String              @default("COMPLETED") // DRAFT, COMPLETED, CANCELLED
+  createdAt       DateTime            @default(now())
+
+  items           StockMovementItem[]
+}
+
+model StockMovementItem {
+  id           Int           @id @default(autoincrement())
+  movementId   Int
+  movement     StockMovement @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  productId    Int
+  product      Product       @relation(fields: [productId], references: [id])
+  quantity     Int
+  unitPrice    Float         @default(0.0)
+  totalPrice   Float         @default(0.0)
+  batchNumber  String?
+  expiryDate   DateTime?
+  serialNumber String?
+}
+
+model StockTaking {
+  id                   Int               @id @default(autoincrement())
+  takingNumber         String            @unique // ST-2026-0001
+  warehouseId          Int
+  warehouse            Warehouse         @relation(fields: [warehouseId], references: [id])
+  date                 DateTime          @default(now())
+  status               String            @default("DRAFT") // DRAFT, APPLIED, CANCELLED
+  notes                String?
+  totalDifferenceValue Float             @default(0.0)
+  appliedAt            DateTime?
+  createdAt            DateTime          @default(now())
+
+  items                StockTakingItem[]
+}
+
+model StockTakingItem {
+  id            Int         @id @default(autoincrement())
+  stockTakingId Int
+  stockTaking   StockTaking @relation(fields: [stockTakingId], references: [id], onDelete: Cascade)
+  productId     Int
+  product       Product     @relation(fields: [productId], references: [id])
+  systemQty     Int         // الرصيد الدفتري
+  actualQty     Int         // الرصيد الفعلي
+  difference    Int         // الفارق (actualQty - systemQty)
+  unitCost      Float       @default(0.0)
+  diffValue     Float       @default(0.0)
+  notes         String?
+}
+
+
+// ==========================================
+// HR: PHASE 2 FINANCIALS
+// ==========================================
+model Loan {
+  id                 Int      @id @default(autoincrement())
+  employeeId         Int
+  employee           Employee @relation(fields: [employeeId], references: [id])
+  amount             Float
+  installments       Int
+  loanDate           DateTime @default(now())
+  startDeductionDate DateTime
+  notes              String?
+  status             String   @default("PENDING") // PENDING, APPROVED, REJECTED, PAID
+  createdAt          DateTime @default(now())
+}
+
+model DisciplinaryPenalty {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  reason        String
+  deductionDays Float
+  date          DateTime
+  notes         String?
+  createdAt     DateTime @default(now())
+}
+
+model SalaryAllowance {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  type        String   // TRANSPORT, HOUSING, OTHER
+  amount      Float
+  date        DateTime
+  createdAt   DateTime @default(now())
+}
+
+model SeasonalGrant {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  name        String
+  amount      Float
+  date        DateTime
+  createdAt   DateTime @default(now())
+}
+
+model LeaveEncashment {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  days        Int
+  amount      Float
+  date        DateTime
+  createdAt   DateTime @default(now())
+}
+
+model EndOfService {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int      @unique
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  reason      String   // RESIGNATION, TERMINATION, RETIREMENT
+  amount      Float
+  date        DateTime
+  createdAt   DateTime @default(now())
+}
+
+// ==========================================
+// HR: PHASE 3 OPERATIONS & RECRUITMENT
+// ==========================================
+model CompanyAsset {
+  id          Int      @id @default(autoincrement())
+  name        String
+  serialNumber String?
+  assignedToId Int?
+  assignedTo  Employee? @relation(fields: [assignedToId], references: [id])
+  issueDate   DateTime?
+  returnDate  DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model TransportationLine {
+  id          Int      @id @default(autoincrement())
+  name        String
+  route       String
+  cost        Float
+  employees   Employee[]
+  createdAt   DateTime @default(now())
+}
+
+model JobPosting {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  requirements String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+}
+
+// ==========================================
+// HR: PHASE 4 PORTAL & COMMS
+// ==========================================
+model CompanyAnnouncement {
+  id          Int      @id @default(autoincrement())
+  title       String
+  content     String
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+}
+
+model CompanyPolicy {
+  id          Int      @id @default(autoincrement())
+  title       String
+  content     String
+  version     String
+  createdAt   DateTime @default(now())
+}
+
+model PermissionRequest {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  date        DateTime
+  hours       Int
+  reason      String
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+}
+
+model DisputeRequest {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  title       String
+  description String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  action      String
+  details     String
+  createdAt   DateTime @default(now())
+}
+
+model SystemLicense {
+  id          Int       @id @default(autoincrement())
+  licenseKey  String
+  expiryDate  DateTime
+  lastRunDate DateTime? @default(now())
+  createdAt   DateTime  @default(now())
+}
+
+// ==========================================
+// SALES & POS SYSTEM
+// ==========================================
+
+model Customer {
+  id           Int               @id @default(autoincrement())
+  name         String
+  phone        String?
+  email        String?
+  taxNumber    String?
+  address      String?
+  balance      Float             @default(0.0) // مديونية العميل (موجب يعني عليه فلوس)
+  creditLimit  Float             @default(0.0) // سقف الائتمان المسموح
+  priceTier    String            @default("RETAIL") // RETAIL (قطاعي), WHOLESALE (جملة)
+  notes        String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  invoices     SaleInvoice[]
+  payments     CustomerPayment[]
+}
+
+model PosShift {
+  id           Int           @id @default(autoincrement())
+  shiftNumber  String        @unique
+  cashierName  String
+  startTime    DateTime      @default(now())
+  endTime      DateTime?
+  startCash    Float         @default(0.0)
+  totalSales   Float         @default(0.0)
+  totalCash    Float         @default(0.0)
+  totalCard    Float         @default(0.0)
+  totalCredit  Float         @default(0.0)
+  totalWallet  Float         @default(0.0)
+  endCash      Float?
+  cashDiff     Float?
+  status       String        @default("OPEN") // OPEN, CLOSED
+  notes        String?
+  createdAt    DateTime      @default(now())
+
+  invoices     SaleInvoice[]
+}
+
+model SaleInvoice {
+  id              Int               @id @default(autoincrement())
+  invoiceNumber   String            @unique
+  date            DateTime          @default(now())
+  customerId      Int?
+  customer        Customer?         @relation(fields: [customerId], references: [id])
+  customerName    String?           // للعميل النقدي السريع
+  shiftId         Int?
+  shift           PosShift?         @relation(fields: [shiftId], references: [id])
+  cashierName     String            @default("كاشير")
+  
+  subtotal        Float             @default(0.0)
+  discountType    String            @default("FIXED") // FIXED or PERCENT
+  discountValue   Float             @default(0.0)
+  taxRate         Float             @default(14.0)
+  taxTotal        Float             @default(0.0)
+  grandTotal      Float             @default(0.0)
+  paidAmount      Float             @default(0.0)
+  remainingAmount Float             @default(0.0)
+  paymentMethod   String            @default("CASH") // CASH, CARD, CREDIT, WALLET, SPLIT
+  status          String            @default("PAID") // PAID, PARTIAL, DEFERRED, RETURNED, CANCELLED
+  type            String            @default("SALE") // SALE (بيع), RETURN (مرتجع)
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  items           SaleInvoiceItem[]
+}
+
+model SaleInvoiceItem {
+  id          Int         @id @default(autoincrement())
+  invoiceId   Int
+  invoice     SaleInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   Int?
+  product     Product?    @relation(fields: [productId], references: [id])
+  name        String
+  code        String?
+  barcode     String?
+  unitPrice   Float       @default(0.0)
+  quantity    Float       @default(1.0)
+  taxRate     Float       @default(0.0)
+  taxAmount   Float       @default(0.0)
+  discount    Float       @default(0.0)
+  total       Float       @default(0.0)
+  createdAt   DateTime    @default(now())
+}
+
+model CustomerPayment {
+  id            Int       @id @default(autoincrement())
+  paymentNumber String    @unique
+  customerId    Int
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  amount        Float
+  paymentDate   DateTime  @default(now())
+  paymentMethod String    @default("CASH") // CASH, CARD, WALLET, CHEQUE
+  notes         String?
+  cashierName   String?
+  createdAt     DateTime  @default(now())
+}
+
+model Branch {
+  id             Int      @id @default(autoincrement())
+  name           String
+  code           String?  @unique
+  phone          String?
+  address        String?
+  latitude       Float?   @default(30.0444)
+  longitude      Float?   @default(31.2357)
+  radiusMeters   Float?   @default(150.0)
+  requireWifi    Boolean? @default(false)
+  allowedWifiIps String?
+  wifiSsid       String?
+  isMain         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model EmployeeLocationBreach {
+  id              Int       @id @default(autoincrement())
+  employeeId      Int
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  siteId          Int?
+  siteName        String?
+  breachType      String    @default("DEPARTURE_DURING_SHIFT") // DEPARTURE_DURING_SHIFT, FAKE_GPS_DETECTED
+  distanceMeters  Float
+  latitude        Float
+  longitude       Float
+  detectedAt      DateTime  @default(now())
+  returnedAt      DateTime?
+  durationMinutes Int?
+  status          String    @default("ACTIVE") // ACTIVE, RESOLVED, EXCUSED, PENALIZED
+  notes           String?
+  createdAt       DateTime  @default(now())
+}
+
+// ==========================================
+// ACCOUNTING & FINANCIAL MANAGEMENT MODULE
+// ==========================================
+
+model Account {
+  id              Int                @id @default(autoincrement())
+  code            String             @unique // 1, 11, 1101, 110101
+  name            String             // اسم الحساب
+  nameEn          String?            // English Name
+  type            String             // ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
+  category        String             // CURRENT_ASSET, FIXED_ASSET, CURRENT_LIABILITY, LONG_TERM_LIABILITY, EQUITY, OPERATING_REVENUE, OTHER_REVENUE, DIRECT_EXPENSE, INDIRECT_EXPENSE
+  normalBalance   String             @default("DEBIT") // DEBIT or CREDIT
+  level           Int                @default(1)
+  isParent        Boolean            @default(false)
+  parentId        Int?
+  parent          Account?           @relation("AccountHierarchy", fields: [parentId], references: [id])
+  children        Account[]          @relation("AccountHierarchy")
+  
+  description     String?
+  isActive        Boolean            @default(true)
+  isSystem        Boolean            @default(false)
+  
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  journalItems     JournalEntryItem[]
+  treasuries       Treasury[]
+  vouchersTreasury AccountingVoucher[] @relation("VoucherTreasuryAccount")
+  vouchersCounter  AccountingVoucher[] @relation("VoucherCounterAccount")
+  
+  fixedAssetsAsset        FixedAsset[] @relation("FixedAssetAssetAccount")
+  fixedAssetsDeprecAcc    FixedAsset[] @relation("FixedAssetDeprecAccount")
+  fixedAssetsDeprecExp    FixedAsset[] @relation("FixedAssetExpenseAccount")
+  
+  chequesPortfolioBank    ChequePortfolio[] @relation("ChequePortfolioBank")
+  bankReconciliations     BankReconciliation[]
+}
+
+model CostCenter {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique
+  name        String
+  parentId    Int?
+  parent      CostCenter?  @relation("CostCenterHierarchy", fields: [parentId], references: [id])
+  children    CostCenter[] @relation("CostCenterHierarchy")
+  description String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  journalItems JournalEntryItem[]
+  fixedAssets  FixedAsset[]
+}
+
+model FiscalYear {
+  id          Int       @id @default(autoincrement())
+  year        Int       @unique
+  name        String
+  startDate   DateTime
+  endDate     DateTime
+  isClosed    Boolean   @default(false)
+  closedAt    DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Treasury {
+  id            Int                @id @default(autoincrement())
+  code          String             @unique
+  name          String
+  type          String             @default("CASH") // CASH, BANK
+  accountId     Int?
+  account       Account?           @relation(fields: [accountId], references: [id])
+  accountNumber String?
+  bankBranch    String?
+  iban          String?
+  keeperName    String?
+  balance       Float              @default(0.0)
+  isActive      Boolean            @default(true)
+  notes         String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  transfersFrom TreasuryTransfer[] @relation("TransferFromTreasury")
+  transfersTo   TreasuryTransfer[] @relation("TransferToTreasury")
+}
+
+model TreasuryTransfer {
+  id              Int       @id @default(autoincrement())
+  transferNumber  String    @unique
+  date            DateTime  @default(now())
+  fromTreasuryId  Int
+  fromTreasury    Treasury  @relation("TransferFromTreasury", fields: [fromTreasuryId], references: [id])
+  toTreasuryId    Int
+  toTreasury      Treasury  @relation("TransferToTreasury", fields: [toTreasuryId], references: [id])
+  amount          Float
+  notes           String?
+  status          String    @default("COMPLETED")
+  journalEntryId  Int?
+  createdAt       DateTime  @default(now())
+}
+
+model JournalEntry {
+  id            Int                @id @default(autoincrement())
+  entryNumber   String             @unique
+  date          DateTime           @default(now())
+  status        String             @default("POSTED") // DRAFT, POSTED, CANCELLED
+  refType       String             @default("MANUAL") // MANUAL, RECEIPT, PAYMENT, SALES, INVENTORY, PAYROLL, TRANSFER, OPENING
+  refNumber     String?
+  description   String
+  totalDebit    Float              @default(0.0)
+  totalCredit   Float              @default(0.0)
+  createdBy     String?            @default("المحاسب")
+  postedAt      DateTime?          @default(now())
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  items         JournalEntryItem[]
+  voucher       AccountingVoucher?
+  depreciationLogs AssetDepreciationLog[]
+  cheques       ChequePortfolio[]
+}
+
+model JournalEntryItem {
+  id           Int          @id @default(autoincrement())
+  entryId      Int
+  entry        JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  accountId    Int
+  account      Account      @relation(fields: [accountId], references: [id])
+  costCenterId Int?
+  costCenter   CostCenter?  @relation(fields: [costCenterId], references: [id])
+  debit        Float        @default(0.0)
+  credit       Float        @default(0.0)
+  description  String?
+  createdAt    DateTime     @default(now())
+}
+
+model AccountingVoucher {
+  id                Int           @id @default(autoincrement())
+  voucherNumber     String        @unique // RV-2026-0001 / PV-2026-0001
+  type              String        // RECEIPT, PAYMENT
+  date              DateTime      @default(now())
+  amount            Float
+  paymentMethod     String        @default("CASH") // CASH, BANK_TRANSFER, CHEQUE, CARD
+  
+  treasuryAccountId Int
+  treasuryAccount   Account       @relation("VoucherTreasuryAccount", fields: [treasuryAccountId], references: [id])
+  
+  counterAccountId  Int
+  counterAccount    Account       @relation("VoucherCounterAccount", fields: [counterAccountId], references: [id])
+  
+  costCenterId      Int?
+  partnerName       String?
+  reference         String?
+  chequeNumber      String?
+  chequeDate        DateTime?
+  notes             String?
+  status            String        @default("CONFIRMED") // CONFIRMED, CANCELLED
+  
+  journalEntryId    Int?          @unique
+  journalEntry      JournalEntry? @relation(fields: [journalEntryId], references: [id])
+
+  createdBy         String?       @default("المحاسب")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+// ==================== ADVANCED ACCOUNTING EXTENSIONS ====================
+
+// 1. الأصول الثابتة والإهلاك الآلي (Fixed Assets & Depreciation)
+model FixedAsset {
+  id                    Int                      @id @default(autoincrement())
+  code                  String                   @unique // FA-0001
+  name                  String                   // اسم الأصل (مثال: شاحنة مرسيدس، سيرفر ديل)
+  category              String                   @default("EQUIPMENT") // BUILDINGS, VEHICLES, MACHINERY, COMPUTERS, FURNITURE, OTHER
+  purchaseDate          DateTime                 @default(now())
+  purchaseCost          Float                    // تكلفة الشراء الأصلية
+  salvageValue          Float                    @default(0.0) // القيمة التخريدية بعد انتهاء العمر
+  usefulLifeMonths      Int                      @default(60) // العمر الإنتاجي بالأشهر (مثال: 5 سنوات = 60 شهر)
+  depreciationMethod    String                   @default("STRAIGHT_LINE") // STRAIGHT_LINE (القسط الثابت), DECLINING_BALANCE (القسط المتناقص)
+  annualRate            Float                    @default(20.0) // نسبة الإهلاك السنوية %
+  
+  // الحسابات المحاسبية المرتبطة بالأصل
+  assetAccountId        Int
+  assetAccount          Account                  @relation("FixedAssetAssetAccount", fields: [assetAccountId], references: [id])
+  
+  deprecAccAccountId    Int                      // حساب مجمع الإهلاك (خصوم/أصول بالسالب)
+  deprecAccAccount      Account                  @relation("FixedAssetDeprecAccount", fields: [deprecAccAccountId], references: [id])
+  
+  deprecExpenseAccountId Int                     // حساب مصروف الإهلاك (مصروفات)
+  deprecExpenseAccount   Account                 @relation("FixedAssetExpenseAccount", fields: [deprecExpenseAccountId], references: [id])
+
+  costCenterId          Int?
+  costCenter            CostCenter?              @relation(fields: [costCenterId], references: [id])
+  
+  currentBookValue      Float                    // القيمة الدفترية الحالية (تكلفة الشراء - مجمع الإهلاك)
+  totalDepreciation     Float                    @default(0.0) // إجمالي ما تم إهلاكه حتى الآن
+  status                String                   @default("ACTIVE") // ACTIVE, FULLY_DEPRECIATED, DISPOSED, SOLD
+  disposalDate          DateTime?
+  disposalAmount        Float?
+  notes                 String?
+
+  depreciationLogs      AssetDepreciationLog[]
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+}
+
+model AssetDepreciationLog {
+  id                    Int                      @id @default(autoincrement())
+  assetId               Int
+  asset                 FixedAsset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  periodName            String                   // مثال: يناير 2026 / إهلاك سنوي 2026
+  depreciationDate      DateTime                 @default(now())
+  amount                Float                    // مبلغ الإهلاك لهذه الفترة
+  bookValueAfter        Float                    // القيمة الدفترية بعد الإهلاك
+  
+  journalEntryId        Int?                     // القيد المحاسبي المتولد آلياً في اليومية
+  journalEntry          JournalEntry?            @relation(fields: [journalEntryId], references: [id])
+  
+  createdBy             String?                  @default("المحاسب")
+  createdAt             DateTime                 @default(now())
+}
+
+// 2. محفظة ودورة الشيكات وأوراق القبض والدفع (Cheque Portfolio)
+model ChequePortfolio {
+  id                    Int                      @id @default(autoincrement())
+  chequeNumber          String                   // رقم الشيك
+  type                  String                   // RECEIVABLE (شيك قبض وارد من عميل), PAYABLE (شيك دفع صادر لمورد)
+  bankName              String                   // اسم البنك المسحوب عليه (مثال: بنك مصر، البنك الأهلي)
+  drawerName            String                   // اسم الساحب / العميل / المورد
+  issueDate             DateTime                 @default(now()) // تاريخ التحرير
+  dueDate               DateTime                 // تاريخ الاستحقاق
+  amount                Float                    // قيمة الشيك
+  currency              String                   @default("EGP")
+  
+  // البنك المودع فيه للتحصيل
+  depositBankId         Int?
+  depositBank           Account?                 @relation("ChequePortfolioBank", fields: [depositBankId], references: [id])
+
+  status                String                   @default("IN_PORTFOLIO") 
+  // IN_PORTFOLIO (في الخزينة/المحفظة)
+  // UNDER_COLLECTION (تحت التحصيل بالبنك)
+  // CLEARED (تم تحصيله/صرفه وإيداعه في الحساب)
+  // BOUNCED (مرتد / مرفوض)
+  // CANCELLED (ملغي / مسترد)
+
+  bouncedReason         String?                  // سبب الرفض إن وجد
+  statusDate            DateTime                 @default(now())
+  
+  journalEntryId        Int?                     // القيد المحاسبي المولد للحالة
+  journalEntry          JournalEntry?            @relation(fields: [journalEntryId], references: [id])
+  
+  notes                 String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+}
+
+// 3. التسويات والمطابقة البنكية (Bank Reconciliation)
+model BankReconciliation {
+  id                    Int                      @id @default(autoincrement())
+  bankAccountId         Int
+  bankAccount           Account                  @relation(fields: [bankAccountId], references: [id])
+  statementDate         DateTime                 // تاريخ كشف حساب البنك
+  statementEndingBalance Float                   // الرصيد النهائي طبقاً لكشف حساب البنك
+  bookBalance           Float                    // الرصيد الدفتري المسجل في النظام
+  difference            Float                    @default(0.0) // الفارق بين الرصيدين
+  status                String                   @default("DRAFT") // DRAFT (مسودة تسوية), COMPLETED (تسوية معتمدة ومتطابقة)
+  notes                 String?
+  reconciledBy          String?                  @default("المحاسب")
+  completedAt           DateTime?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  items                 BankReconciliationItem[]
+}
+
+model BankReconciliationItem {
+  id                    Int                      @id @default(autoincrement())
+  reconciliationId      Int
+  reconciliation        BankReconciliation       @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  type                  String                   // UNPRESENTED_CHEQUE (شيكات صادرة لم تصرف), OUTSTANDING_DEPOSIT (إيداعات بالطريق), BANK_CHARGES (مصروفات بنكية لم تسجل), OTHER_ADJUSTMENT
+  description           String                   // بيان الحركة
+  referenceNumber       String?                  // رقم الشيك أو الإيصال
+  transactionDate       DateTime                 @default(now())
+  amount                Float                    // قيمة المبلغ
+  isReconciled          Boolean                  @default(false)
+  createdAt             DateTime                 @default(now())
+}
+
+// 4. الضرائب والإقرار الضريبي (Tax Compliance & VAT Return)
+model TaxSetting {
+  id                    Int                      @id @default(autoincrement())
+  name                  String                   // مثال: ضريبة القيمة المضافة 14%، ضريبة أ.ت.ص 1%
+  code                  String                   @unique // VAT_14, WHT_1, WHT_3
+  rate                  Float                    // 14.0, 1.0, 3.0
+  type                  String                   @default("VAT") // VAT (قيمة مضافة), WHT (خصم وتحصيل), OTHER
+  isActive              Boolean                  @default(true)
+  salesAccountId        Int?                     // حساب ضريبة المبيعات المستحقة (خصوم)
+  purchaseAccountId     Int?                     // حساب ضريبة المدخلات القابلة للخصم (أصول)
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+}
+
+model TaxDeclarationLog {
+  id                    Int                      @id @default(autoincrement())
+  periodName            String                   // مثال: إقرار شهر أكتوبر 2026
+  startDate             DateTime
+  endDate               DateTime
+  totalTaxableSales     Float                    // إجمالي المبيعات الخاضعة
+  totalSalesVat         Float                    // ضريبة المبيعات المحصلة (المخرجات)
+  totalTaxablePurchases Float                    // إجمالي المشتريات الخاضعة
+  totalPurchasesVat     Float                    // ضريبة المدخلات المخصومة
+  netVatPayable         Float                    // صافي الضريبة المستحقة للسداد (أو رصيد دائن مسترد)
+  whtDeducted           Float                    @default(0.0) // إجمالي ضريبة الخصم والإضافة
+  status                String                   @default("SUBMITTED") // DRAFT, SUBMITTED
+  submittedAt           DateTime                 @default(now())
+  notes                 String?
+  createdAt             DateTime                 @default(now())
+}
+
+// ==================== BLOOD BANK MANAGEMENT SYSTEM ====================
+
+model BloodUnit {
+  id              Int            @id @default(autoincrement())
+  bagNumber       String         @unique
+  lineNo          String?
+  lotNumber       String?        // رقم التشغيلة / اللوت
+  barcode         String         @unique
+  bloodGroup      String         // A+, A-, B+, B-, AB+, AB-, O+, O-
+  component       String         // Packed Rbcs sagM, Packed Rbcs cpda, Packed Rbcs filter, Packed Rbcs irradiated, FFP, FP, CRYO, CSP, Platelets
+  unitsCount      Int            @default(1)
+  volumeMl        Int?           @default(450)
+  sourceType      String         @default("OUTSOURCE") // OUTSOURCE, DONOR
+  supplierName    String?        // م. الشبراويشى, المصل واللقاح, المركز القومي, م. الزراعيين
+  invoiceNumber   String?
+  purchasePrice   Float          @default(0.0) // تكلفة شراء الكيس / الوحدة الواردة
+  receivedDate    DateTime       @default(now())
+  donationDate    DateTime?
+  expiryDate      DateTime
+  status          String         @default("AVAILABLE") // AVAILABLE, ISSUED, EXPIRED, QUARANTINED, DISCARDED
+  storageLocation String?        @default("ثلاجة بنك الدم الرئيسية - رف 1")
+  chemistName     String?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  issuanceRecord  BloodIssuance?
+}
+
+model BloodIssuance {
+  id                Int       @id @default(autoincrement())
+  issuanceNumber    String    @unique
+  unitId            Int       @unique
+  unit              BloodUnit @relation(fields: [unitId], references: [id])
+  
+  patientName       String
+  medicalRecordNo   String?
+  patientAge        Int?
+  patientGender     String?
+  patientBloodGroup String?
+  hospitalLocation  String?
+  doctorName        String?
+  financialAction   String    @default("CASH") // CASH, INSURANCE, FREE
+  price             Float     @default(0.0)
+  crossMatchResult  String?   @default("COMPATIBLE") // COMPATIBLE, INCOMPATIBLE, EMERGENCY_UNMATCHED
+  issuingDate       DateTime  @default(now())
+  issuedBy          String?
+  receiverName      String?
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+model BloodDonor {
+  id               Int       @id @default(autoincrement())
+  donorCode        String    @unique
+  name             String
+  nationalId       String?   @unique
+  phone            String?
+  gender           String?
+  age              Int?
+  bloodGroup       String?
+  lastDonationDate DateTime?
+  donationCount    Int       @default(0)
+  isEligible       Boolean   @default(true)
+  medicalNotes     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model BloodSerologyTest {
+  id                 Int       @id @default(autoincrement())
+  bagNumber          String
+  barcode            String
+  hiv                String    @default("NEGATIVE") // NEGATIVE, POSITIVE
+  hcv                String    @default("NEGATIVE") // فيروس C
+  hbsAg              String    @default("NEGATIVE") // فيروس B
+  syphilis           String    @default("NEGATIVE") // الزهري
+  resultStatus       String    @default("PASSED")   // PENDING, PASSED, FAILED
+  sampleReceived     Boolean   @default(true)
+  sampleReceivedAt   DateTime?
+  sampleReceivedBy   String?
+  serologyBloodGroup String?
+  testedBy           String?
+  testDate           DateTime  @default(now())
+  notes              String?
+  createdAt          DateTime  @default(now())
+}
+
+model BloodCrossMatch {
+  id                Int       @id @default(autoincrement())
+  testNumber        String    @unique
+  unitId            Int
+  bagNumber         String
+  bloodGroup        String
+  patientName       String
+  medicalRecordNo   String?
+  patientAge        Int?
+  patientGender     String?
+  patientBloodGroup String?
+  hospitalLocation  String?
+  doctorName        String?
+  crossMatchResult  String    @default("COMPATIBLE") // COMPATIBLE, INCOMPATIBLE, EMERGENCY_UNMATCHED
+  testDate          DateTime  @default(now())
+  testedBy          String?
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+// 1. نظام تسجيل الحالات والطلبات (Registration)
+model BloodPatientCase {
+  id                 Int       @id @default(autoincrement())
+  caseNumber         String    @unique // كود الحالة e.g. REQ-2026-0001
+  patientName        String    // اسم الحالة / المريض
+  medicalRecordNo    String?   // الرقم الطبي
+  nationalId         String?   // الرقم القومي في حال عدم وجود رقم طبي
+  phone              String?   // رقم الهاتف
+  bloodGroup         String?   // فصيلة دم المريض
+  requestedComponent String    // RBCs, FFP, FP, Platelets, CSP, CRYO
+  requestedUnits     Int       @default(1) // عدد الأكياس المطلوبة
+  hospitalLocation   String?   // المستشفى / القسم الداخلي
+  doctorName         String?   // الطبيب المعالج
+  financialAction    String    @default("CASH") // CASH, INSURANCE, STATE_EXPENSE (نفقة دولة), CREDIT (آجل)
+  priority           String    @default("NORMAL") // NORMAL, URGENT, EMERGENCY
+  status             String    @default("PENDING") // PENDING (بانتظار الصرف/التوافق), IN_PROGRESS (قيد التوافق), COMPLETED (تم الصرف), CANCELLED
+  assignedBags       String?   // أرقام الأكياس المخصصة للحالة
+  isMotherBaby       Boolean   @default(false) // طلب حجز دم للأم والطفل
+  motherName         String?   // اسم الأم
+  motherBloodGroup   String?   // فصيلة دم الأم
+  motherMedicalRecordNo String? // الرقم الطبي / القومي للأم
+  motherCrossMatch   String?   // COMPATIBLE, INCOMPATIBLE, PENDING
+  babyCrossMatch     String?   // COMPATIBLE, INCOMPATIBLE, PENDING
+  notes              String?
+  registeredBy       String?
+  sampleConfirmed    Boolean   @default(true) // تأكيد استلام العينة من مدير بنك الدم
+  sampleConfirmedBy  String?   // اسم المدير الذي أكد استلام العينة
+  sampleConfirmedAt  DateTime? // وقت تأكيد استلام العينة
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// 7. سجل إعدام الدم ومشتقاته المفصل حسب الأقسام (Disposal Log)
+model BloodDisposalLog {
+  id              Int       @id @default(autoincrement())
+  bagNumber       String
+  lotNumber       String?   // رقم اللي / التشغيلة
+  component       String
+  bloodGroup      String
+  donationDate    DateTime? // تاريخ التبرع / السحب
+  expiryDate      DateTime? // تاريخ انتهاء الصلاحية
+  department      String    // DONATION (قسم التبرع), COMPONENTS (قسم المشتقات), ISSUE (قسم الصرف)
+  reason          String    // سبب الإعدام المعتمد
+  disposedBy      String?   // اسم الموظف المسؤول
+  disposalDate    DateTime  @default(now())
+  notes           String?
+  createdAt       DateTime  @default(now())
+}
+
+// 8. سجل تحاليل بنك الدم والمناعة (Blood Group ABO & Rh, Comb's Direct, Comb's Indirect)
+model BloodLabTest {
+  id                Int       @id @default(autoincrement())
+  testNumber        String    @unique // e.g. LAB-2026-0001
+  caseId            Int?      // ربط اختياري مع حالة المريض بالاستقبال
+  patientName       String
+  medicalRecordNo   String?   // الرقم الطبي
+  nationalId        String?   // الرقم القومي
+  patientAge        Int?
+  patientGender     String?   // ذكر / أنثى
+  hospitalLocation  String?   // القسم / المستشفى
+  doctorName        String?   // الطبيب المعالج
+  
+  // 1. فحص فصيلة الدم وعامل ريسوس Blood group (ABO & RH)
+  hasBloodGroupTest Boolean   @default(true)
+  bloodGroup        String?   // A+, A-, B+, B-, AB+, AB-, O+, O-
+  rhFactor          String?   // POSITIVE, NEGATIVE
+  
+  // 2. التحاليل المناعية Coombs Tests
+  hasCoombsDirect   Boolean   @default(false)
+  coombsDirect      String?   // POSITIVE, NEGATIVE
+  
+  hasCoombsIndirect Boolean   @default(false)
+  coombsIndirect    String?   // POSITIVE, NEGATIVE
+  
+  // 3. الفحوصات الفيروسية للمريض (Viral Screening - Patient)
+  hasViralScreen    Boolean   @default(false)
+  hcvAb             String?   // POSITIVE, NEGATIVE — HCV Ab
+  hbsAg             String?   // POSITIVE, NEGATIVE — HBsAg
+  hivAgAb           String?   // POSITIVE, NEGATIVE — HIV Ag/Ab
+  syphilisAb        String?   // POSITIVE, NEGATIVE — Syphilis Ab (TPHA & VDRL)
+
+  // 4. الأجسام المضادة (Antibody Identification)
+  hasAntibodyScreen Boolean   @default(false)
+  antibodyScreen    String?   // POSITIVE, NEGATIVE
+  antibodyDetails   String?   // نوع الجسم المضاد المحدد (نص حر)
+
+  status            String    @default("COMPLETED") // COMPLETED, PENDING
+  testedBy          String?   // فني التحاليل
+  verifiedBy        String?   // أخصائي / مدير المعمل
+  testDate          DateTime  @default(now())
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+// 9. نظام التبرع بالصفائح الدموية والمواعيد (Platelet Apheresis & Appointments)
+model BloodPlateletAppointment {
+  id              Int       @id @default(autoincrement())
+  appointmentNo   String    @unique // e.g. PLT-2026-0001
+  donorName       String
+  phone           String?
+  nationalId      String?
+  bloodGroup      String
+  heightCm        Float     @default(170)
+  weightKg        Float     @default(70)
+  hctPercent      Float     @default(42)
+  plateletsCount  Int       @default(250000)
+  scheduledDate   DateTime
+  machineName     String?   @default("جهاز فصل الصفائح #1 (Apheresis)")
+  status          String    @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED, DEFERRED
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+
