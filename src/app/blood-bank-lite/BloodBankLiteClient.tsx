@@ -27,6 +27,8 @@ const BloodBarcodeModal = dynamic(() => import("../blood-bank/(dashboard)/compon
 const ISBTBagLabelModal = dynamic(() => import("../blood-bank/(dashboard)/components/ISBTBagLabelModal"), { ssr: false });
 const BloodSalesInvoiceModal = dynamic(() => import("../blood-bank/(dashboard)/components/BloodSalesInvoiceModal"), { ssr: false });
 const DiscardModal = dynamic(() => import("../blood-bank/(dashboard)/components/DiscardModal"), { ssr: false });
+const BackupTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/BackupTab"), { ssr: false });
+const DeveloperContactModal = dynamic(() => import("../blood-bank/(dashboard)/components/DeveloperContactModal"), { ssr: false });
 
 interface BloodBankLiteClientProps {
   initialSession: any;
@@ -38,7 +40,7 @@ interface BloodBankLiteClientProps {
   initialDisposalLogs: any[];
 }
 
-type LiteTab = "dashboard" | "reception" | "lab" | "issuing";
+type LiteTab = "dashboard" | "reception" | "lab" | "issuing" | "backup";
 
 export default function BloodBankLiteClient({
   initialSession,
@@ -63,6 +65,7 @@ export default function BloodBankLiteClient({
   const [metrics, setMetrics] = useState<any>(initialMetrics || {});
 
   const [loading, setLoading] = useState(false);
+  const [showDevModal, setShowDevModal] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
   // Selected context states
@@ -361,6 +364,7 @@ export default function BloodBankLiteClient({
     { id: "reception", icon: "📋", label: tx("استقبال وشؤون المرضى", "Reception & Donors") },
     { id: "lab", icon: "🧪", label: tx("المعامل والمشتقات والإفراج", "Lab, Components & Release") },
     { id: "issuing", icon: "📤", label: tx("الصرف والتوريد والتوزيع", "Issuing, Inflow & Shipping") },
+    { id: "backup", icon: "💾", label: tx("النسخ الاحتياطي", "Backup & Restore") },
   ];
 
   return (
@@ -399,6 +403,22 @@ export default function BloodBankLiteClient({
               👤 {initialSession.name}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setShowDevModal(true)}
+            style={{
+              background: "rgba(16, 185, 129, 0.9)",
+              border: "1px solid rgba(255,255,255,0.3)",
+              color: "#ffffff",
+              padding: "6px 12px",
+              borderRadius: "8px",
+              fontWeight: "800",
+              fontSize: "0.78rem",
+              cursor: "pointer",
+            }}
+          >
+            👨‍💻 {tx("تواصل مع المطور", "Contact Dev")}
+          </button>
           <button
             type="button"
             onClick={toggleLanguage}
@@ -1629,6 +1649,10 @@ export default function BloodBankLiteClient({
           </form>
         </div>
       )}
+
+      {activeTab === "backup" && <BackupTab />}
+
+      <DeveloperContactModal isOpen={showDevModal} onClose={() => setShowDevModal(false)} />
     </div>
   );
 }
