@@ -389,7 +389,7 @@ export async function getBloodBankDashboardMetrics(existingUnits?: any[]) {
 
           // قواعد التنبيه الذكية حسب مواصفات بنك الدم:
           // أكياس الدم (RBCs / Whole Blood): تنبيه قبل 7 أيام
-          // أكياس البلازما (FFP, FP, CSP, Cryo): تنبيه قبل شهر (30 يوماً)
+          // أكياس البلازما (FFP, FP, CSP, Cryo): تنبيه قبل 120 يوماً
           // الصفائح الدموية (Platelets / PLT): تنبيه قبل يوم واحد (24-48 ساعة)
           let warningDays = 7;
           if (
@@ -401,7 +401,7 @@ export async function getBloodBankDashboardMetrics(existingUnits?: any[]) {
             compLower.includes("بلازما") ||
             compLower.includes("كرايو")
           ) {
-            warningDays = 30;
+            warningDays = 120;
           } else if (compLower.includes("platelet") || compLower.includes("صفائح") || compLower.includes("plt")) {
             warningDays = 1;
           }
@@ -463,8 +463,8 @@ export async function getBloodUnits(filters?: {
 
     if (filters?.nearExpiryOnly) {
       const now = new Date();
-      const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      where.expiryDate = { lte: in30Days };
+      const in120Days = new Date(now.getTime() + 120 * 24 * 60 * 60 * 1000);
+      where.expiryDate = { lte: in120Days };
     }
 
     if (filters?.search) {
@@ -499,7 +499,7 @@ export async function getBloodUnits(filters?: {
           compLower.includes("بلازما") ||
           compLower.includes("كرايو")
         ) {
-          warningDays = 30;
+          warningDays = 120;
         } else if (compLower.includes("platelet") || compLower.includes("صفائح") || compLower.includes("plt")) {
           warningDays = 1;
         }

@@ -156,7 +156,7 @@ export default function BloodBankLiteClient({
         const comp = (u.component || "").toLowerCase();
         const isPlasma = comp.includes("ffp") || comp === "fp" || comp.includes("plasma") || comp.includes("cryo") || comp.includes("csp");
         const isPlatelet = comp.includes("plt") || comp.includes("platelet");
-        const thresholdDays = isPlatelet ? 1 : isPlasma ? 30 : 7;
+        const thresholdDays = isPlatelet ? 1 : isPlasma ? 120 : 7;
         if (daysLeft <= thresholdDays) {
           return { unit: u, daysLeft, thresholdDays, isExpired: daysLeft <= 0 };
         }
@@ -720,7 +720,7 @@ export default function BloodBankLiteClient({
           <div style={{ background: "#ffffff", borderRadius: "16px", border: "1px solid #e2e8f0", padding: "18px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
               <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: "900", color: "#0f172a" }}>
-                ⚠️ {tx("تنبيهات الصلاحية والأمان (دم 7 أيام • بلازما 30 يوماً • صفائح يوم واحد)", "Safety & Expiry Alerts (RBC 7d • Plasma 30d • Platelets 1d)")}
+                ⚠️ {tx("تنبيهات الصلاحية والأمان (دم 7 أيام • بلازما 120 يوماً • صفائح يوم واحد)", "Safety & Expiry Alerts (RBC 7d • Plasma 120d • Platelets 1d)")}
               </h3>
               <span style={{ fontSize: "0.76rem", fontWeight: "800", color: "#be123c" }}>
                 {expiryAlerts.length} {tx("تنبيه", "alert(s)")}
