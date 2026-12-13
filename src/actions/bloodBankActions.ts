@@ -797,13 +797,14 @@ export async function generateUniqueCaseNumber(): Promise<string> {
     orderBy: { id: "desc" },
   });
 
-  let nextSeq = 1;
+  const START_SEQ = 10372;
+  let nextSeq = START_SEQ;
   if (lastRecord && lastRecord.caseNumber) {
     const match = lastRecord.caseNumber.match(/REQ-\d{4}-(\d+)/);
     if (match && match[1]) {
       const parsed = parseInt(match[1], 10);
       if (!isNaN(parsed)) {
-        nextSeq = parsed + 1;
+        nextSeq = Math.max(START_SEQ, parsed + 1);
       }
     }
   }
@@ -824,13 +825,14 @@ export async function generateUniqueMedicalRecordNumber(): Promise<string> {
     orderBy: { id: "desc" },
   });
 
-  let nextSeq = 1;
+  const START_SEQ = 10372;
+  let nextSeq = START_SEQ;
   if (lastRecord && lastRecord.medicalRecordNo) {
     const match = lastRecord.medicalRecordNo.match(/MRN-\d{4}-(\d+)/);
     if (match && match[1]) {
       const parsed = parseInt(match[1], 10);
       if (!isNaN(parsed)) {
-        nextSeq = parsed + 1;
+        nextSeq = Math.max(START_SEQ, parsed + 1);
       }
     }
   }
