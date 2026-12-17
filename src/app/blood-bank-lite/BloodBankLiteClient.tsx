@@ -1502,6 +1502,24 @@ export default function BloodBankLiteClient({
                     setIssueMode(m);
                     setIssueForm((prev) => ({
                       ...prev,
+                      patientName:
+                        m === "GOV_HOSPITAL"
+                          ? "مستشفى حكومي"
+                          : m === "PRIVATE_HOSPITAL"
+                          ? "مستشفى خاص"
+                          : "",
+                      hospitalLocation:
+                        m === "GOV_HOSPITAL"
+                          ? "مستشفى حكومي معتمد"
+                          : m === "PRIVATE_HOSPITAL"
+                          ? "مستشفى خاص معتمد"
+                          : "",
+                      receiverName:
+                        m === "GOV_HOSPITAL"
+                          ? "مندوب المستشفى الحكومي"
+                          : m === "PRIVATE_HOSPITAL"
+                          ? "مندوب المستشفى الخاص"
+                          : "",
                       financialAction: m === "INTERNAL" ? "CASH" : m,
                       price: m === "GOV_HOSPITAL" ? 350 : m === "PRIVATE_HOSPITAL" ? 750 : 650,
                     }));
@@ -1626,21 +1644,216 @@ export default function BloodBankLiteClient({
               </div>
             )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <input required placeholder={tx("اسم المريض / المستشفى *", "Patient / Hospital Name *")} value={issueForm.patientName} onChange={(e) => setIssueForm({ ...issueForm, patientName: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
-              <input placeholder={tx("الرقم الطبي / القومي", "MRN / National ID")} value={issueForm.medicalRecordNo} onChange={(e) => setIssueForm({ ...issueForm, medicalRecordNo: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
-              <input placeholder={tx("القسم / الجهة", "Department / Location")} value={issueForm.hospitalLocation} onChange={(e) => setIssueForm({ ...issueForm, hospitalLocation: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
-              <select value={issueForm.financialAction} onChange={(e) => setIssueForm({ ...issueForm, financialAction: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                <option value="CASH">{tx("نقدي (Cash)", "Cash")}</option>
-                <option value="CREDIT">{tx("آجل (Credit)", "Credit")}</option>
-                <option value="INSURANCE">{tx("تأمين صحي", "Insurance")}</option>
-                <option value="STATE_EXPENSE">{tx("نفقة دولة", "State Expense")}</option>
-                <option value="GOV_HOSPITAL">{tx("مستشفى حكومي", "Gov Hospital")}</option>
-                <option value="PRIVATE_HOSPITAL">{tx("مستشفى خاص", "Private Hospital")}</option>
-              </select>
-              <input type="number" min="0" placeholder={tx("السعر (ج.م)", "Price (EGP)")} value={issueForm.price} onChange={(e) => setIssueForm({ ...issueForm, price: Number(e.target.value) || 0 })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
-              <input placeholder={tx("ملاحظات / رقم الطلب", "Notes / Request No.")} value={issueForm.notes} onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
-            </div>
+            <datalist id="govHospitalList">
+              <option value="مستشفى قصر العيني التعليمي" />
+              <option value="مستشفى الدمرداش الجامعي" />
+              <option value="مستشفى الحسين الجامعي" />
+              <option value="مستشفى المنيرة العام" />
+              <option value="معهد ناصر للبحوث والعلاج" />
+              <option value="مستشفى أحمد ماهر التعليمي" />
+              <option value="مستشفى الساحل التعليمي" />
+              <option value="مستشفى حميات إمبابة" />
+              <option value="مستشفى الزهراء الجامعي" />
+              <option value="مستشفى المطرية التعليمي" />
+              <option value="مستشفى بولاق الدكرور العام" />
+            </datalist>
+            <datalist id="privateHospitalList">
+              <option value="مستشفى دار الفؤاد - 6 أكتوبر" />
+              <option value="مستشفى دار الفؤاد - مدينة نصر" />
+              <option value="مستشفى السلام الدولي - المعادي" />
+              <option value="مستشفى كليوباترا - مصر الجديدة" />
+              <option value="مستشفى الشروق - المهندسين" />
+              <option value="مستشفى النزهة الدولي" />
+              <option value="مستشفى أندلسية - المعادي" />
+              <option value="مستشفى مصر الدولي" />
+              <option value="المستشفى الجوي التخصصي - التجمع" />
+              <option value="مستشفى الصفا - المهندسين" />
+              <option value="مستشفى العربي - المنوفية" />
+            </datalist>
+
+            {issueMode === "GOV_HOSPITAL" ? (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#1e40af" }}>
+                    {tx("اسم المستشفى الحكومي / جهة التحويل *", "Gov Hospital / Entity Name *")}
+                  </label>
+                  <input
+                    required
+                    list="govHospitalList"
+                    placeholder={tx("اختر أو اكتب اسم المستشفى الحكومي", "Select or type gov hospital")}
+                    value={issueForm.patientName}
+                    onChange={(e) => setIssueForm({ ...issueForm, patientName: e.target.value, hospitalLocation: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1.5px solid #93c5fd", background: "#eff6ff" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("رقم طلب التوريد / أمر الصرف الحكومي", "Gov Supply / Issue Order No.")}
+                  </label>
+                  <input
+                    placeholder="REQ-GOV-2026/89"
+                    value={issueForm.medicalRecordNo}
+                    onChange={(e) => setIssueForm({ ...issueForm, medicalRecordNo: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("مندوب الاستلام / فني التحويل", "Receiving Agent / Transfer Tech")}
+                  </label>
+                  <input
+                    placeholder={tx("اسم المندوب والرقم القومي", "Agent Name & National ID")}
+                    value={issueForm.receiverName}
+                    onChange={(e) => setIssueForm({ ...issueForm, receiverName: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#1d4ed8" }}>
+                    {tx("سعر البيع المعتمد (ج.م) *", "Approved Sale Price (EGP) *")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={issueForm.price}
+                    onChange={(e) => setIssueForm({ ...issueForm, price: Number(e.target.value) || 0 })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #93c5fd", fontWeight: "800", color: "#1d4ed8" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("سيارة الإسعاف / إذن النقل الطبي", "Ambulance Plate / Transport Permit")}
+                  </label>
+                  <input
+                    placeholder={tx("رقم سيارة الإسعاف أو إذن النقل", "Ambulance Plate or Permit No.")}
+                    value={issueForm.doctorName}
+                    onChange={(e) => setIssueForm({ ...issueForm, doctorName: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("نتيجة التوافق (Cross-Match)", "Cross-Match Result")}
+                  </label>
+                  <select
+                    value={issueForm.crossMatchResult}
+                    onChange={(e) => setIssueForm({ ...issueForm, crossMatchResult: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  >
+                    <option value="COMPATIBLE">{tx("متوافق 100% (Compatible)", "100% Compatible")}</option>
+                    <option value="EMERGENCY_UNMATCHED">{tx("طوارئ إنقاذ حياة (Emergency Unmatched)", "Emergency Life-Saving Unmatched")}</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <input
+                    placeholder={tx("ملاحظات / رقم الطلب", "Notes / Request No.")}
+                    value={issueForm.notes}
+                    onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+              </div>
+            ) : issueMode === "PRIVATE_HOSPITAL" ? (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#7e22ce" }}>
+                    {tx("اسم المستشفى / المركز الخاص المستلم *", "Private Hospital / Center Name *")}
+                  </label>
+                  <input
+                    required
+                    list="privateHospitalList"
+                    placeholder={tx("اختر أو اكتب اسم المستشفى الخاص", "Select or type private hospital")}
+                    value={issueForm.patientName}
+                    onChange={(e) => setIssueForm({ ...issueForm, patientName: e.target.value, hospitalLocation: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1.5px solid #d8b4fe", background: "#faf5ff" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("رقم فاتورة المبيعات / أمر التوريد", "Sales Invoice / Supply Order No.")}
+                  </label>
+                  <input
+                    placeholder="INV-PVT-2026/041"
+                    value={issueForm.medicalRecordNo}
+                    onChange={(e) => setIssueForm({ ...issueForm, medicalRecordNo: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("اسم المستلم / فني التحويل", "Receiver Name / Transfer Tech")}
+                  </label>
+                  <input
+                    placeholder={tx("اسم فني بنك الدم أو المندوب", "Technician or agent name")}
+                    value={issueForm.receiverName}
+                    onChange={(e) => setIssueForm({ ...issueForm, receiverName: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#7e22ce" }}>
+                    {tx("سعر البيع للقطاع الخاص (ج.م) *", "Private Sector Sale Price (EGP) *")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={issueForm.price}
+                    onChange={(e) => setIssueForm({ ...issueForm, price: Number(e.target.value) || 0 })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #d8b4fe", fontWeight: "800", color: "#7e22ce" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("سيارة الإسعاف / إذن النقل الطبي", "Ambulance Plate / Transport Permit")}
+                  </label>
+                  <input
+                    placeholder={tx("رقم سيارة الإسعاف أو إذن النقل", "Ambulance Plate or Permit No.")}
+                    value={issueForm.doctorName}
+                    onChange={(e) => setIssueForm({ ...issueForm, doctorName: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", marginBottom: "4px", fontSize: "0.75rem", fontWeight: "800", color: "#334155" }}>
+                    {tx("نتيجة التوافق (Cross-Match)", "Cross-Match Result")}
+                  </label>
+                  <select
+                    value={issueForm.crossMatchResult}
+                    onChange={(e) => setIssueForm({ ...issueForm, crossMatchResult: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  >
+                    <option value="COMPATIBLE">{tx("متوافق 100% (Compatible)", "100% Compatible")}</option>
+                    <option value="EMERGENCY_UNMATCHED">{tx("طوارئ إنقاذ حياة (Emergency Unmatched)", "Emergency Life-Saving Unmatched")}</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <input
+                    placeholder={tx("ملاحظات / رقم الطلب", "Notes / Request No.")}
+                    value={issueForm.notes}
+                    onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })}
+                    style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <input required placeholder={tx("اسم المريض / المستشفى *", "Patient / Hospital Name *")} value={issueForm.patientName} onChange={(e) => setIssueForm({ ...issueForm, patientName: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
+                <input placeholder={tx("الرقم الطبي / القومي", "MRN / National ID")} value={issueForm.medicalRecordNo} onChange={(e) => setIssueForm({ ...issueForm, medicalRecordNo: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
+                <input placeholder={tx("القسم / الجهة", "Department / Location")} value={issueForm.hospitalLocation} onChange={(e) => setIssueForm({ ...issueForm, hospitalLocation: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
+                <select value={issueForm.financialAction} onChange={(e) => setIssueForm({ ...issueForm, financialAction: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                  <option value="CASH">{tx("نقدي (Cash)", "Cash")}</option>
+                  <option value="CREDIT">{tx("آجل (Credit)", "Credit")}</option>
+                  <option value="INSURANCE">{tx("تأمين صحي", "Insurance")}</option>
+                  <option value="STATE_EXPENSE">{tx("نفقة دولة", "State Expense")}</option>
+                  <option value="GOV_HOSPITAL">{tx("مستشفى حكومي", "Gov Hospital")}</option>
+                  <option value="PRIVATE_HOSPITAL">{tx("مستشفى خاص", "Private Hospital")}</option>
+                </select>
+                <input type="number" min="0" placeholder={tx("السعر (ج.م)", "Price (EGP)")} value={issueForm.price} onChange={(e) => setIssueForm({ ...issueForm, price: Number(e.target.value) || 0 })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
+                <input placeholder={tx("ملاحظات / رقم الطلب", "Notes / Request No.")} value={issueForm.notes} onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })} style={{ padding: "8px", borderRadius: "8px", border: "1px solid #cbd5e1" }} />
+              </div>
+            )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "14px" }}>
               <button type="button" onClick={() => setShowIssueModal(false)} style={{ padding: "8px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff" }}>{tx("إلغاء", "Cancel")}</button>
