@@ -28,6 +28,7 @@ const ISBTBagLabelModal = dynamic(() => import("../blood-bank/(dashboard)/compon
 const BloodSalesInvoiceModal = dynamic(() => import("../blood-bank/(dashboard)/components/BloodSalesInvoiceModal"), { ssr: false });
 const DiscardModal = dynamic(() => import("../blood-bank/(dashboard)/components/DiscardModal"), { ssr: false });
 const BackupTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/BackupTab"), { ssr: false });
+const DisposalTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/DisposalTab"), { ssr: false });
 const DeveloperContactModal = dynamic(() => import("../blood-bank/(dashboard)/components/DeveloperContactModal"), { ssr: false });
 
 interface BloodBankLiteClientProps {
@@ -40,7 +41,7 @@ interface BloodBankLiteClientProps {
   initialDisposalLogs: any[];
 }
 
-type LiteTab = "dashboard" | "reception" | "lab" | "issuing" | "backup";
+type LiteTab = "dashboard" | "reception" | "lab" | "issuing" | "disposal" | "backup";
 
 export default function BloodBankLiteClient({
   initialSession,
@@ -364,6 +365,7 @@ export default function BloodBankLiteClient({
     { id: "reception", icon: "📋", label: tx("استقبال وشؤون المرضى", "Reception & Donors") },
     { id: "lab", icon: "🧪", label: tx("المعامل والمشتقات والإفراج", "Lab, Components & Release") },
     { id: "issuing", icon: "📤", label: tx("الصرف والتوريد والتوزيع", "Issuing, Inflow & Shipping") },
+    { id: "disposal", icon: "🗑️", label: tx("الإعدام والإسقاط", "Disposal & Discard") },
     { id: "backup", icon: "💾", label: tx("النسخ الاحتياطي", "Backup & Restore") },
   ];
 
@@ -1648,6 +1650,17 @@ export default function BloodBankLiteClient({
             </div>
           </form>
         </div>
+      )}
+
+      {activeTab === "disposal" && (
+        <DisposalTab
+          units={units}
+          disposalLogs={disposalLogs}
+          onOpenDiscardModal={(u: any) => {
+            setSelectedUnitForDiscard(u);
+            setShowDiscardModal(true);
+          }}
+        />
       )}
 
       {activeTab === "backup" && <BackupTab />}
