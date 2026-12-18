@@ -29,6 +29,7 @@ const BloodSalesInvoiceModal = dynamic(() => import("../blood-bank/(dashboard)/c
 const DiscardModal = dynamic(() => import("../blood-bank/(dashboard)/components/DiscardModal"), { ssr: false });
 const BackupTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/BackupTab"), { ssr: false });
 const DisposalTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/DisposalTab"), { ssr: false });
+const HospitalShippingTab = dynamic(() => import("../blood-bank/(dashboard)/tabs/HospitalShippingTab"), { ssr: false });
 const DeveloperContactModal = dynamic(() => import("../blood-bank/(dashboard)/components/DeveloperContactModal"), { ssr: false });
 
 interface BloodBankLiteClientProps {
@@ -41,7 +42,7 @@ interface BloodBankLiteClientProps {
   initialDisposalLogs: any[];
 }
 
-type LiteTab = "dashboard" | "reception" | "lab" | "issuing" | "disposal" | "backup";
+type LiteTab = "dashboard" | "reception" | "lab" | "issuing" | "shipping" | "disposal" | "backup";
 
 export default function BloodBankLiteClient({
   initialSession,
@@ -365,6 +366,7 @@ export default function BloodBankLiteClient({
     { id: "reception", icon: "📋", label: tx("استقبال وشؤون المرضى", "Reception & Donors") },
     { id: "lab", icon: "🧪", label: tx("المعامل والمشتقات والإفراج", "Lab, Components & Release") },
     { id: "issuing", icon: "📤", label: tx("الصرف والتوريد والتوزيع", "Issuing, Inflow & Shipping") },
+    { id: "shipping", icon: "🚚", label: tx("شحن وتوزيع المستشفيات", "Hospital Shipping") },
     { id: "disposal", icon: "🗑️", label: tx("الإعدام والإسقاط", "Disposal & Discard") },
     { id: "backup", icon: "💾", label: tx("النسخ الاحتياطي", "Backup & Restore") },
   ];
@@ -1022,7 +1024,7 @@ export default function BloodBankLiteClient({
               </button>
               <button
                 type="button"
-                onClick={() => handleOpenIssueModal(null, "GOV_HOSPITAL")}
+                onClick={() => setActiveTab("shipping")}
                 style={{
                   background: "#7c3aed",
                   color: "#ffffff",
@@ -1141,7 +1143,7 @@ export default function BloodBankLiteClient({
             </button>
             <button
               type="button"
-              onClick={() => handleOpenIssueModal(null, "GOV_HOSPITAL")}
+              onClick={() => setActiveTab("shipping")}
               style={{ background: "#7c3aed", color: "#ffffff", border: "none", padding: "9px 16px", borderRadius: "10px", fontWeight: "800", cursor: "pointer" }}
             >
               🚚 {tx("شحن وتوزيع للمستشفيات", "Hospital Shipping")}
@@ -1863,6 +1865,10 @@ export default function BloodBankLiteClient({
             </div>
           </form>
         </div>
+      )}
+
+      {activeTab === "shipping" && (
+        <HospitalShippingTab units={units} onRefresh={refreshAll} />
       )}
 
       {activeTab === "disposal" && (
